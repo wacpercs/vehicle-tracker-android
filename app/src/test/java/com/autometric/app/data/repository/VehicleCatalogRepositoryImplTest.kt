@@ -10,6 +10,8 @@ import com.autometric.app.data.remote.NhtsaRecallsApi
 import com.autometric.app.data.remote.NhtsaVpicApi
 import com.autometric.app.data.remote.dto.MakeDto
 import com.autometric.app.data.remote.dto.MakeListResponseDto
+import com.autometric.app.data.remote.dto.ModelDto
+import com.autometric.app.data.remote.dto.ModelListResponseDto
 import com.autometric.app.data.remote.dto.VinDecodeResponseDto
 import com.autometric.app.data.remote.dto.VinDecodedItemDto
 import com.autometric.app.domain.model.FuelType
@@ -211,5 +213,26 @@ class VehicleCatalogRepositoryImplTest {
         assertEquals(2003, validResult.data.year)
         assertEquals("2.4 л • 4 цил.", validResult.data.engineInfo)
         assertEquals(FuelType.AI_95, validResult.data.fuelType)
+    }
+
+    @Test
+    fun `observeModelsForMake filters out partial make matches when exact matches exist`() = runTest {
+        coEvery { cacheDao.getModelsOnce("OPEL") } returns emptyList()
+        coEvery { cacheDao.getModelsLastSyncedAt("OPEL") } returns null
+        coEvery { prefsDataStore.getSnapshot() } returns UserPreferences()
+        coEvery { vpicApi.getModelsForMake("Opel") } returns ModelListResponseDto(
+            count = 2,
+            results = listOf(
+                ModelDto(modelId = 1, makeName = "Opel", modelName = "Ampera"),
+                ModelDto(modelId = 2, makeName = "PROPEL ", modelName = "Scooter")
+            )
+        )
+
+        repository.observeModelsForMake("Opel").test {
+            assertTrue(awaitItem() is AppResult.Loading)
+            val result = awaitItem() as AppResult.Success
+            assertEquals(listOf("Ampera"), result.data.map { it.name })
+            awaitComplete()
+        }
     }
 }

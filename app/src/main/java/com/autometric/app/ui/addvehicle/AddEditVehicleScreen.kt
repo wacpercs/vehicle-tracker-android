@@ -207,7 +207,7 @@ fun AddEditVehicleScreen(
                     message = if (uiState.makes.isNotEmpty()) {
                         "$error Показаны марки из кэша."
                     } else {
-                        error
+                        "$error Вы можете ввести марку и модель вручную."
                     },
                     onRetry = { viewModel.onEvent(AddEditVehicleEvent.OnRetryLoadMakes) }
                 )

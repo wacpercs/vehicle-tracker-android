@@ -18,11 +18,13 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
+import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.net.Inet4Address
 import java.util.concurrent.TimeUnit
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -41,7 +43,10 @@ object NetworkModule {
 
     private const val VPIC_BASE_URL = "https://vpic.nhtsa.dot.gov/api/"
     private const val RECALLS_BASE_URL = "https://api.nhtsa.gov/"
-    private const val TIMEOUT_SECONDS = 20L
+    private const val CONNECT_TIMEOUT_SECONDS = 30L
+    private const val READ_TIMEOUT_SECONDS = 45L
+    private const val WRITE_TIMEOUT_SECONDS = 30L
+    private const val CALL_TIMEOUT_SECONDS = 60L
 
     @Provides
     @Singleton
@@ -61,9 +66,24 @@ object NetworkModule {
                 HttpLoggingInterceptor.Level.NONE
             }
         }
+        val ipv4FirstDns = object : Dns {
+            override fun lookup(hostname: String) =
+                Dns.SYSTEM.lookup(hostname).sortedBy { it !is Inet4Address }
+        }
         return OkHttpClient.Builder()
-            .connectTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .readTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .dns(ipv4FirstDns)
+            .retryOnConnectionFailure(true)
+            .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .writeTimeout(WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "AutoMetric-Android/1.0")
+                    .build()
+                chain.proceed(request)
+            }
             .addInterceptor(logging)
             .build()
     }

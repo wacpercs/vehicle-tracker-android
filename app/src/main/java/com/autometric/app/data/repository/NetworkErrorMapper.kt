@@ -8,7 +8,7 @@ import java.net.UnknownHostException
 
 internal fun Throwable.toReadableNetworkMessage(): String = when (this) {
     is UnknownHostException -> "Нет подключения к интернету. Проверьте сеть."
-    is SocketTimeoutException -> "Превышено время ожидания ответа от сервера NHTSA."
+    is SocketTimeoutException -> "Сервер NHTSA отвечает слишком долго (таймаут). Повторите запрос или введите данные вручную."
     is IOException -> "Ошибка сети при обращении к API."
     is HttpException -> "Сервер вернул ошибку (${code()}). Попробуйте позже."
     is SerializationException -> "Не удалось разобрать ответ от сервера."

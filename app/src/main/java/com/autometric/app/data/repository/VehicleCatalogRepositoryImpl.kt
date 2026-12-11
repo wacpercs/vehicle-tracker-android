@@ -106,7 +106,11 @@ class VehicleCatalogRepositoryImpl @Inject constructor(
             try {
                 val response = vpicApi.getModelsForMake(makeName.trim())
                 val now = System.currentTimeMillis()
-                val entities = response.results
+                val rawModels = response.results
+                val exactModels = rawModels.filter {
+                    it.makeName.trim().equals(makeName.trim(), ignoreCase = true)
+                }
+                val entities = (if (exactModels.isNotEmpty()) exactModels else rawModels)
                     .distinctBy { it.modelId }
                     .map { it.toCachedEntity(normalizedKey, now) }
                     .sortedBy { it.modelName }
